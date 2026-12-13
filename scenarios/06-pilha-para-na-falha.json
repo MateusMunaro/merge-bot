@@ -1,0 +1,162 @@
+{
+  "name": "06-pilha-para-na-falha",
+  "description": "Pilha A -> B -> C; a nova rodada do gate de B contra a dev falha.",
+  "rerunResult": "FAILED",
+  "pullRequests": [
+    {
+      "id": 61,
+      "title": "PR 61 (halt/a)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "halt/a",
+      "destination": "dev",
+      "head": "4444444444444444444444444444444444444444",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "4444444444444444444444444444444444444444"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    },
+    {
+      "id": 62,
+      "title": "PR 62 (halt/b)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "halt/b",
+      "destination": "halt/a",
+      "head": "5555555555555555555555555555555555555555",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "5555555555555555555555555555555555555555"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    },
+    {
+      "id": 63,
+      "title": "PR 63 (halt/c)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "halt/c",
+      "destination": "halt/b",
+      "head": "6666666666666666666666666666666666666666",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "6666666666666666666666666666666666666666"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    }
+  ],
+  "pipelines": [
+    {
+      "uuid": "g61",
+      "prId": 61,
+      "commit": "4444444444444444444444444444444444444444",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    },
+    {
+      "uuid": "g62",
+      "prId": 62,
+      "commit": "5555555555555555555555555555555555555555",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    },
+    {
+      "uuid": "g63",
+      "prId": 63,
+      "commit": "6666666666666666666666666666666666666666",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    }
+  ]
+}

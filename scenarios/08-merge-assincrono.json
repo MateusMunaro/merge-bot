@@ -1,0 +1,60 @@
+{
+  "name": "08-merge-assincrono",
+  "description": "O Bitbucket responde 202 e só confirma o merge depois.",
+  "pullRequests": [
+    {
+      "id": 8,
+      "title": "PR 8 (feat/async)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "feat/async",
+      "destination": "dev",
+      "head": "ffffffffffffffffffffffffffffffffffffffff",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "ffffffffffffffffffffffffffffffffffffffff"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ],
+      "mergeBehavior": "accepted"
+    }
+  ],
+  "pipelines": [
+    {
+      "uuid": "g8",
+      "prId": 8,
+      "commit": "ffffffffffffffffffffffffffffffffffffffff",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    }
+  ]
+}

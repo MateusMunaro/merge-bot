@@ -1,0 +1,59 @@
+{
+  "name": "03-aprovacao-antiga",
+  "description": "Aprovação anterior ao último push não vale.",
+  "pullRequests": [
+    {
+      "id": 3,
+      "title": "PR 3 (feat/old-approval)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "feat/old-approval",
+      "destination": "dev",
+      "head": "cccccccccccccccccccccccccccccccccccccccc",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T12:00:00Z",
+          "commit": "cccccccccccccccccccccccccccccccccccccccc"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    }
+  ],
+  "pipelines": [
+    {
+      "uuid": "g3",
+      "prId": 3,
+      "commit": "cccccccccccccccccccccccccccccccccccccccc",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    }
+  ]
+}

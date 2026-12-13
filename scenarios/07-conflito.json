@@ -1,0 +1,60 @@
+{
+  "name": "07-conflito",
+  "description": "PR pronto, mas o Bitbucket recusa o merge por conflito.",
+  "pullRequests": [
+    {
+      "id": 7,
+      "title": "PR 7 (feat/conflict)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "feat/conflict",
+      "destination": "dev",
+      "head": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ],
+      "mergeBehavior": "conflict"
+    }
+  ],
+  "pipelines": [
+    {
+      "uuid": "g7",
+      "prId": 7,
+      "commit": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    }
+  ]
+}

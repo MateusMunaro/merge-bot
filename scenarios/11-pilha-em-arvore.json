@@ -1,0 +1,161 @@
+{
+  "name": "11-pilha-em-arvore",
+  "description": "A tem dois filhos (B e C) apontando para a mesma base.",
+  "pullRequests": [
+    {
+      "id": 111,
+      "title": "PR 111 (tree/a)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "tree/a",
+      "destination": "dev",
+      "head": "0000000000000000000000000000000000000000",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "0000000000000000000000000000000000000000"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    },
+    {
+      "id": 112,
+      "title": "PR 112 (tree/b)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "tree/b",
+      "destination": "tree/a",
+      "head": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    },
+    {
+      "id": 113,
+      "title": "PR 113 (tree/c)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "tree/c",
+      "destination": "tree/a",
+      "head": "cccccccccccccccccccccccccccccccccccccccc",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "cccccccccccccccccccccccccccccccccccccccc"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    }
+  ],
+  "pipelines": [
+    {
+      "uuid": "g111",
+      "prId": 111,
+      "commit": "0000000000000000000000000000000000000000",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    },
+    {
+      "uuid": "g112",
+      "prId": 112,
+      "commit": "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    },
+    {
+      "uuid": "g113",
+      "prId": 113,
+      "commit": "cccccccccccccccccccccccccccccccccccccccc",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    }
+  ]
+}

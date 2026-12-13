@@ -1,0 +1,60 @@
+{
+  "name": "04-gate-vermelho",
+  "description": "Gate falhou no topo atual.",
+  "pullRequests": [
+    {
+      "id": 4,
+      "title": "PR 4 (feat/red)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "feat/red",
+      "destination": "dev",
+      "head": "dddddddddddddddddddddddddddddddddddddddd",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "dddddddddddddddddddddddddddddddddddddddd"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    }
+  ],
+  "pipelines": [
+    {
+      "uuid": "g4",
+      "prId": 4,
+      "commit": "dddddddddddddddddddddddddddddddddddddddd",
+      "state": "COMPLETED",
+      "result": "FAILED",
+      "createdOn": "2026-12-01T10:30:00Z",
+      "failedStep": "lint"
+    }
+  ]
+}

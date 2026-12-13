@@ -1,0 +1,102 @@
+{
+  "name": "12-pai-mergeado-por-pessoa",
+  "description": "Uma pessoa mergeou A fora do bot; B continua apontando para a branch de A e deve ser promovido pela varredura.",
+  "pullRequests": [
+    {
+      "id": 121,
+      "title": "PR 121 (human/a)",
+      "state": "MERGED",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "human/a",
+      "destination": "dev",
+      "head": "dddddddddddddddddddddddddddddddddddddddd",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "dddddddddddddddddddddddddddddddddddddddd"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    },
+    {
+      "id": 122,
+      "title": "PR 122 (human/b)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "human/b",
+      "destination": "human/a",
+      "head": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    }
+  ],
+  "pipelines": [
+    {
+      "uuid": "g122",
+      "prId": 122,
+      "commit": "e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    }
+  ]
+}

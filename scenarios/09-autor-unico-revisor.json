@@ -1,0 +1,59 @@
+{
+  "name": "09-autor-unico-revisor",
+  "description": "O único revisor é o próprio autor.",
+  "pullRequests": [
+    {
+      "id": 9,
+      "title": "PR 9 (feat/self)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "feat/self",
+      "destination": "dev",
+      "head": "7777777777777777777777777777777777777777",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{ana}",
+            "name": "Ana"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "7777777777777777777777777777777777777777"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{ana}",
+            "name": "Ana"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    }
+  ],
+  "pipelines": [
+    {
+      "uuid": "g9",
+      "prId": 9,
+      "commit": "7777777777777777777777777777777777777777",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    }
+  ]
+}

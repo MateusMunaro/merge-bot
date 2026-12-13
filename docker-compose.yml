@@ -1,0 +1,62 @@
+name: mergebot
+
+x-webhook-secret: &webhook-secret local-webhook-secret
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mergebot
+      POSTGRES_PASSWORD: mergebot
+      POSTGRES_DB: mergebot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mergebot -d mergebot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  fakebitbucket:
+    build:
+      context: .
+      args:
+        TARGET: fakebitbucket
+    environment:
+      FAKE_ADDR: ":9090"
+      BOT_WEBHOOK_URL: http://mergebot:8080/webhooks/bitbucket
+      WEBHOOK_SECRET: *webhook-secret
+    ports:
+      - "9090:9090"
+
+  mergebot:
+    build:
+      context: .
+      args:
+        TARGET: mergebot
+    depends_on:
+      postgres:
+        condition: service_healthy
+      fakebitbucket:
+        condition: service_started
+    environment:
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: postgres://mergebot:mergebot@postgres:5432/mergebot?sslmode=disable
+      MERGEBOT_MODE: ${MERGEBOT_MODE:-live}
+      TARGET_BRANCH: dev
+      WEBHOOK_SECRET: *webhook-secret
+      BITBUCKET_BASE_URL: http://fakebitbucket:9090/2.0
+      BITBUCKET_WORKSPACE: makershub
+      BITBUCKET_REPOSITORY: fazhub
+      BITBUCKET_TOKEN: local-token
+      SWEEP_INTERVAL: 30s
+      LEASE_TTL: 2m
+      PENDING_TIMEOUT: 2m
+      LOG_LEVEL: debug
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

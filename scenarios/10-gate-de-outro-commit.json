@@ -1,0 +1,59 @@
+{
+  "name": "10-gate-de-outro-commit",
+  "description": "O único gate verde é de um commit anterior ao topo.",
+  "pullRequests": [
+    {
+      "id": 10,
+      "title": "PR 10 (feat/stale-gate)",
+      "state": "OPEN",
+      "author": {
+        "uuid": "{ana}",
+        "name": "Ana"
+      },
+      "source": "feat/stale-gate",
+      "destination": "dev",
+      "head": "8888888888888888888888888888888888888888",
+      "closeSourceBranch": false,
+      "participants": [
+        {
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          },
+          "role": "REVIEWER",
+          "approved": true,
+          "state": "approved"
+        }
+      ],
+      "activity": [
+        {
+          "kind": "update",
+          "date": "2026-12-01T10:00:00Z",
+          "commit": "8888888888888888888888888888888888888888"
+        },
+        {
+          "kind": "approval",
+          "date": "2026-12-01T11:00:00Z",
+          "user": {
+            "uuid": "{bruno}",
+            "name": "Bruno"
+          }
+        }
+      ],
+      "openTasks": 0,
+      "changedPaths": [
+        "src/app/service.go"
+      ]
+    }
+  ],
+  "pipelines": [
+    {
+      "uuid": "g10",
+      "prId": 10,
+      "commit": "9999999999999999999999999999999999999999",
+      "state": "COMPLETED",
+      "result": "SUCCESSFUL",
+      "createdOn": "2026-12-01T10:30:00Z"
+    }
+  ]
+}

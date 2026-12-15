@@ -136,6 +136,22 @@ func (c *Client) changedPaths(ctx context.Context, pr pullRequest) ([]string, er
 	return paths, nil
 }
 
+// Commits lists what the PR would bring along. GitHub returns at most 250 commits here.
+func (c *Client) Commits(ctx context.Context, id domain.PRID) ([]domain.SHA, error) {
+	type commit struct {
+		SHA string `json:"sha"`
+	}
+	items, err := list[commit](ctx, c, c.pullURL(id)+"/commits", url.Values{})
+	if err != nil {
+		return nil, err
+	}
+	commits := make([]domain.SHA, 0, len(items))
+	for _, item := range items {
+		commits = append(commits, domain.SHA(item.SHA))
+	}
+	return commits, nil
+}
+
 func (c *Client) OpenPullRequests(ctx context.Context) ([]domain.PullRequest, error) {
 	pulls, err := list[pullRequest](ctx, c, c.repoURL+"/pulls", url.Values{"state": {"open"}})
 	if err != nil {
@@ -148,16 +164,23 @@ func (c *Client) OpenPullRequests(ctx context.Context) ([]domain.PullRequest, er
 	return result, nil
 }
 
+// MergedPullRequestFrom devolve o PR mais recente que entrou a partir da branch, desde que ela
+// não tenha PR aberto: um PR aberto na branch quer dizer que o pai atual ainda não entrou.
 func (c *Client) MergedPullRequestFrom(ctx context.Context, sourceBranch string) (domain.PullRequest, bool, error) {
-	query := url.Values{"state": {"closed"}, "head": {c.owner + ":" + sourceBranch}}
+	query := url.Values{"state": {"all"}, "head": {c.owner + ":" + sourceBranch}}
 	pulls, err := list[pullRequest](ctx, c, c.repoURL+"/pulls", query)
 	if err != nil {
 		return domain.PullRequest{}, false, err
 	}
 	var latest pullRequest
 	for _, candidate := range pulls {
-		if candidate.Head.Ref == sourceBranch && strings.EqualFold(candidate.Head.Repo.Name, c.config.Repository) &&
-			candidate.MergedAt.After(latest.MergedAt) {
+		if candidate.Head.Ref != sourceBranch || !strings.EqualFold(candidate.Head.Repo.Name, c.config.Repository) {
+			continue
+		}
+		if candidate.State == "open" {
+			return domain.PullRequest{}, false, nil
+		}
+		if candidate.MergedAt.After(latest.MergedAt) {
 			latest = candidate
 		}
 	}

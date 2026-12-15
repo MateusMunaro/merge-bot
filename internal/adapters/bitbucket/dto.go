@@ -31,6 +31,7 @@ type pullRequestDTO struct {
 	ID                int64            `json:"id"`
 	Title             string           `json:"title"`
 	State             string           `json:"state"`
+	Draft             bool             `json:"draft"`
 	Author            userDTO          `json:"author"`
 	Source            endpointDTO      `json:"source"`
 	Destination       endpointDTO      `json:"destination"`
@@ -48,6 +49,7 @@ func (p pullRequestDTO) toDomain() domain.PullRequest {
 		DestinationBranch: p.Destination.Branch.Name,
 		HeadSHA:           domain.SHA(p.Source.Commit.Hash),
 		CloseSourceBranch: p.CloseSourceBranch,
+		Draft:             p.Draft,
 	}
 }
 
@@ -68,8 +70,9 @@ func (p pullRequestDTO) participants() []domain.Participant {
 
 type activityDTO struct {
 	Update *struct {
-		Date   time.Time   `json:"date"`
-		Source endpointDTO `json:"source"`
+		Date        time.Time   `json:"date"`
+		Source      endpointDTO `json:"source"`
+		Destination endpointDTO `json:"destination"`
 	} `json:"update"`
 	Approval *struct {
 		Date time.Time `json:"date"`
@@ -91,10 +94,21 @@ type diffstatDTO struct {
 }
 
 type stateDTO struct {
-	Name   string `json:"name"`
+	Name  string `json:"name"`
+	Stage *struct {
+		Name string `json:"name"`
+	} `json:"stage"`
 	Result *struct {
 		Name string `json:"name"`
 	} `json:"result"`
+}
+
+// active diz se o pipeline ocupa ou vai ocupar máquina. Pausado à espera de um step manual não ocupa.
+func (s stateDTO) active() bool {
+	if s.Name == "COMPLETED" {
+		return false
+	}
+	return s.Stage == nil || (s.Stage.Name != "PAUSED" && s.Stage.Name != "HALTED")
 }
 
 func (s stateDTO) resultName() string {
@@ -113,6 +127,11 @@ type pipelineDTO struct {
 		Commit  struct {
 			Hash string `json:"hash"`
 		} `json:"commit"`
+		Selector struct {
+			Type    string `json:"type"`
+			Pattern string `json:"pattern"`
+		} `json:"selector"`
+		Destination string `json:"destination"`
 		PullRequest *struct {
 			ID int64 `json:"id"`
 		} `json:"pullrequest"`

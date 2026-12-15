@@ -24,15 +24,19 @@ type Config struct {
 	Mode              string
 	TargetBranch      string
 	SensitivePatterns []string
-	WebhookSecret     string
-	Workers           int
-	SweepInterval     time.Duration
-	LeaseTTL          time.Duration
-	PendingTimeout    time.Duration
-	RelayInterval     time.Duration
-	LogLevel          string
-	Bitbucket         Bitbucket
-	GitHub            GitHub
+	MinApprovals      int
+	// MaxActivePipelines é o número de pipelines ativos a partir do qual o bot não inicia mais
+	// gates. Zero não limita.
+	MaxActivePipelines int
+	WebhookSecret      string
+	Workers            int
+	SweepInterval      time.Duration
+	LeaseTTL           time.Duration
+	PendingTimeout     time.Duration
+	RelayInterval      time.Duration
+	LogLevel           string
+	Bitbucket          Bitbucket
+	GitHub             GitHub
 }
 
 type GitHub struct {
@@ -54,19 +58,27 @@ type reader struct {
 func Load(getenv func(string) string, defaultSensitive []string) (Config, error) {
 	r := &reader{getenv: getenv}
 	cfg := Config{
-		Provider:          r.text("MERGEBOT_PROVIDER", "bitbucket"),
-		HTTPAddr:          r.text("HTTP_ADDR", ":8080"),
-		DatabaseURL:       r.required("DATABASE_URL"),
-		Mode:              r.text("MERGEBOT_MODE", "shadow"),
-		TargetBranch:      r.text("TARGET_BRANCH", "dev"),
-		SensitivePatterns: r.list("SENSITIVE_PATHS", defaultSensitive),
-		WebhookSecret:     r.required("WEBHOOK_SECRET"),
-		Workers:           r.integer("WORKERS", 4),
-		SweepInterval:     r.duration("SWEEP_INTERVAL", 5*time.Minute),
-		LeaseTTL:          r.duration("LEASE_TTL", 10*time.Minute),
-		PendingTimeout:    r.duration("PENDING_TIMEOUT", 15*time.Minute),
-		RelayInterval:     r.duration("RELAY_INTERVAL", 5*time.Second),
-		LogLevel:          r.text("LOG_LEVEL", "info"),
+		Provider:           r.text("MERGEBOT_PROVIDER", "bitbucket"),
+		HTTPAddr:           r.text("HTTP_ADDR", ":8080"),
+		DatabaseURL:        r.required("DATABASE_URL"),
+		Mode:               r.text("MERGEBOT_MODE", "shadow"),
+		TargetBranch:       r.text("TARGET_BRANCH", "dev"),
+		SensitivePatterns:  r.list("SENSITIVE_PATHS", defaultSensitive),
+		MinApprovals:       r.integer("MIN_APPROVALS", 0),
+		MaxActivePipelines: r.integer("MAX_ACTIVE_PIPELINES", 0),
+		WebhookSecret:      r.required("WEBHOOK_SECRET"),
+		Workers:            r.integer("WORKERS", 4),
+		SweepInterval:      r.duration("SWEEP_INTERVAL", 5*time.Minute),
+		LeaseTTL:           r.duration("LEASE_TTL", 10*time.Minute),
+		PendingTimeout:     r.duration("PENDING_TIMEOUT", 15*time.Minute),
+		RelayInterval:      r.duration("RELAY_INTERVAL", 5*time.Second),
+		LogLevel:           r.text("LOG_LEVEL", "info"),
+	}
+	if cfg.MaxActivePipelines < 0 {
+		r.errs = append(r.errs, fmt.Errorf("MAX_ACTIVE_PIPELINES inválido: %d", cfg.MaxActivePipelines))
+	}
+	if cfg.MaxActivePipelines > 0 && cfg.Provider != "bitbucket" {
+		r.errs = append(r.errs, errors.New("MAX_ACTIVE_PIPELINES só funciona com o provider bitbucket"))
 	}
 	switch cfg.Provider {
 	case "bitbucket":

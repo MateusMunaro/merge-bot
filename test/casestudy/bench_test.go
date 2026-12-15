@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -41,9 +42,32 @@ func (c *stepClock) advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-type discardQueue struct{}
+// benchQueue é a fila do bot sem concorrência: uma chave por vez, na ordem de chegada.
+type benchQueue struct {
+	ids []domain.PRID
+}
 
-func (discardQueue) Add(domain.PRID) {}
+func (q *benchQueue) Add(id domain.PRID) {
+	if !slices.Contains(q.ids, id) {
+		q.ids = append(q.ids, id)
+	}
+}
+
+func (q *benchQueue) next() (domain.PRID, bool) {
+	if len(q.ids) == 0 {
+		return 0, false
+	}
+	id := q.ids[0]
+	q.ids = q.ids[1:]
+	return id, true
+}
+
+// TestMain deixa o cliente reaproveitar conexões: os sorteios fazem dezenas de milhares de
+// chamadas, e abrir uma conexão para cada esgota as portas do Windows.
+func TestMain(m *testing.M) {
+	http.DefaultTransport.(*http.Transport).MaxIdleConnsPerHost = 32
+	os.Exit(m.Run())
+}
 
 type bench struct {
 	t          *testing.T
@@ -54,14 +78,31 @@ type bench struct {
 	decisions  *memory.Decisions
 	leases     *memory.Leases
 	clock      *stepClock
+	queue      *benchQueue
 }
 
 func newBench(t *testing.T, scenario string, mode app.Mode) *bench {
 	t.Helper()
+	return newBenchFor(t, loadScenario(t, scenario), mode)
+}
+
+func newBenchFor(t *testing.T, scenario fakebitbucket.Scenario, mode app.Mode) *bench {
+	t.Helper()
+	return newLimitedBench(t, scenario, mode, 0)
+}
+
+func newLimitedBench(t *testing.T, scenario fakebitbucket.Scenario, mode app.Mode, maxActivePipelines int) *bench {
+	t.Helper()
+	return newBenchReading(t, scenario, mode, maxActivePipelines, func(client *bitbucket.Client) app.PullRequestReader { return client })
+}
+
+// newBenchReading deixa o teste embrulhar o leitor do bot, para provocar falha ou corrida.
+func newBenchReading(t *testing.T, scenario fakebitbucket.Scenario, mode app.Mode, maxActivePipelines int, reader func(*bitbucket.Client) app.PullRequestReader) *bench {
+	t.Helper()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	clock := &stepClock{now: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
 	fake := fakebitbucket.New(fakebitbucket.SilentEmitter{}, logger, fakebitbucket.WithClock(clock.Now))
-	fake.Load(loadScenario(t, scenario))
+	fake.Load(scenario)
 	server := httptest.NewServer(fake.Handler())
 	t.Cleanup(server.Close)
 	client := bitbucket.NewClient(bitbucket.Config{
@@ -72,18 +113,19 @@ func newBench(t *testing.T, scenario string, mode app.Mode) *bench {
 		t.Fatal(err)
 	}
 	b := &bench{
-		t: t, fake: fake, client: client, clock: clock,
+		t: t, fake: fake, client: client, clock: clock, queue: &benchQueue{},
 		pending:   memory.NewPendingMerges(),
 		decisions: memory.NewDecisions(),
 		leases:    memory.NewLeases(clock),
 	}
 	b.reconciler = app.Assemble(app.Components{
-		Reader: client, Writer: client, Commenter: client,
+		Reader: reader(client), Writer: client, Commenter: client,
 		Leases: b.leases, Pending: b.pending, Failures: memory.NewMergeFailures(),
 		Recorder: b.decisions, Comments: memory.NewComments(),
-		Queue: discardQueue{}, Clock: clock,
+		Load: client, Queue: b.queue, Clock: clock,
 	}, app.Settings{
 		Mode: mode, Policy: policy, TargetBranch: targetBranch, LeaseTTL: 10 * time.Minute, PendingTimeout: 15 * time.Minute,
+		MaxActivePipelines: maxActivePipelines,
 	}, logger)
 	return b
 }
@@ -101,11 +143,22 @@ func loadScenario(t *testing.T, name string) fakebitbucket.Scenario {
 	return scenario
 }
 
+// maxPerRound é folga de sobra para os cenários: passar disso quer dizer laço.
+const maxPerRound = 200
+
+// run faz uma varredura por minuto e esvazia a fila, com o que cada reconciliação enfileirou.
 func (b *bench) run(rounds int) {
 	b.t.Helper()
 	ctx := context.Background()
 	for range rounds {
 		for _, id := range b.sweepIDs(ctx) {
+			b.queue.Add(id)
+		}
+		handled := 0
+		for id, ok := b.queue.next(); ok; id, ok = b.queue.next() {
+			if handled++; handled > maxPerRound {
+				b.t.Fatalf("a fila não esvazia: o PR #%d volta sem parar", id)
+			}
 			if err := b.reconciler.Reconcile(ctx, id); err != nil && !errors.Is(err, app.ErrRetryLater) {
 				b.t.Fatalf("reconciliar PR #%d: %v", id, err)
 			}
@@ -125,7 +178,7 @@ func (b *bench) sweepIDs(ctx context.Context) []domain.PRID {
 		b.t.Fatal(err)
 	}
 	ids := make([]domain.PRID, 0, len(open)+len(pending))
-	for _, pr := range open {
+	for _, pr := range domain.Actionable(open, targetBranch) {
 		ids = append(ids, pr.ID)
 	}
 	for _, p := range pending {

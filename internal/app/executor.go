@@ -59,27 +59,49 @@ func (e *Executor) Attempt(ctx context.Context, pr domain.PullRequest) (Attempt,
 	if !acquired {
 		return Attempt{}, ErrRetryLater
 	}
-	attempt, keepLease, err := e.attemptHolding(ctx, pr.ID, lease)
+	attempt, keepLease, err := e.attemptHolding(ctx, pr, lease)
 	if !keepLease {
 		err = errors.Join(err, e.leases.Release(context.WithoutCancel(ctx), lease))
 	}
 	return attempt, err
 }
 
-func (e *Executor) attemptHolding(ctx context.Context, id domain.PRID, lease Lease) (Attempt, bool, error) {
-	fresh, err := e.reader.Snapshot(ctx, id)
+// attemptHolding relê o PR por último, para que a decisão saia do retrato mais novo possível.
+func (e *Executor) attemptHolding(ctx context.Context, pr domain.PullRequest, lease Lease) (Attempt, bool, error) {
+	carries, err := e.carriedBy(ctx, pr)
 	if err != nil {
-		return Attempt{}, false, fmt.Errorf("reler o PR #%d antes do merge: %w", id, err)
+		return Attempt{}, false, err
 	}
+	fresh, err := e.reader.Snapshot(ctx, pr.ID)
+	if err != nil {
+		return Attempt{}, false, fmt.Errorf("reler o PR #%d antes do merge: %w", pr.ID, err)
+	}
+	if !fresh.PullRequest.HeadSHA.Matches(pr.HeadSHA) {
+		// Entrou um push no meio: a lista de commits conferida já não vale.
+		return Attempt{}, false, ErrRetryLater
+	}
+	fresh.Carries = carries
 	decision := domain.Decide(fresh, e.policy)
 	if decision.Action != domain.ActionMerge {
 		return Attempt{Decision: decision, Result: ResultStale}, false, nil
 	}
 	merge, err := e.writer.Merge(ctx, fresh.PullRequest)
 	if err != nil {
-		return Attempt{Decision: decision}, false, fmt.Errorf("merge do PR #%d: %w", id, err)
+		return Attempt{Decision: decision}, false, fmt.Errorf("merge do PR #%d: %w", pr.ID, err)
 	}
 	return e.settle(ctx, decision, merge, lease)
+}
+
+func (e *Executor) carriedBy(ctx context.Context, pr domain.PullRequest) ([]domain.PRID, error) {
+	open, err := e.reader.OpenPullRequests(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("listar PRs abertos antes do merge do PR #%d: %w", pr.ID, err)
+	}
+	commits, err := e.reader.Commits(ctx, pr.ID)
+	if err != nil {
+		return nil, fmt.Errorf("listar os commits do PR #%d: %w", pr.ID, err)
+	}
+	return domain.Carried(pr, commits, open), nil
 }
 
 func (e *Executor) settle(ctx context.Context, decision domain.Decision, merge MergeResult, lease Lease) (Attempt, bool, error) {

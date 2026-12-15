@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"github.com/makershub/mergebot/internal/domain"
 )
 
 type Sweeper struct {
 	reader   PullRequestReader
+	target   string
 	pending  PendingMergeStore
 	queue    Enqueuer
 	interval time.Duration
@@ -16,9 +19,10 @@ type Sweeper struct {
 	logger   *slog.Logger
 }
 
-func NewSweeper(reader PullRequestReader, pending PendingMergeStore, queue Enqueuer, interval time.Duration, logger *slog.Logger) *Sweeper {
+func NewSweeper(reader PullRequestReader, target string, pending PendingMergeStore, queue Enqueuer, interval time.Duration, logger *slog.Logger) *Sweeper {
 	return &Sweeper{
 		reader:   reader,
+		target:   target,
 		pending:  pending,
 		queue:    queue,
 		interval: interval,
@@ -50,12 +54,14 @@ func (s *Sweeper) Run(ctx context.Context) error {
 	}
 }
 
+// Sweep põe na fila, do mais antigo ao mais novo, os PRs em que o bot pode fazer algo agora.
 func (s *Sweeper) Sweep(ctx context.Context) error {
 	open, err := s.reader.OpenPullRequests(ctx)
 	if err != nil {
 		return fmt.Errorf("listar PRs abertos: %w", err)
 	}
-	for _, pr := range open {
+	actionable := domain.Actionable(open, s.target)
+	for _, pr := range actionable {
 		s.queue.Add(pr.ID)
 	}
 	pending, err := s.pending.ListPending(ctx)
@@ -65,6 +71,6 @@ func (s *Sweeper) Sweep(ctx context.Context) error {
 	for _, p := range pending {
 		s.queue.Add(p.PR)
 	}
-	s.logger.DebugContext(ctx, "varredura concluída", "open", len(open), "pending", len(pending))
+	s.logger.DebugContext(ctx, "varredura concluída", "open", len(open), "actionable", len(actionable), "pending", len(pending))
 	return nil
 }

@@ -40,12 +40,23 @@ const (
 	ResultSimulated    Result = "SIMULATED"
 	ResultRetargeted   Result = "RETARGETED"
 	ResultAbandoned    Result = "ABANDONED"
+	// ResultAwaitingRunner: o pai já entrou, mas não há vaga nas máquinas para o gate do filho.
+	ResultAwaitingRunner Result = "AWAITING_RUNNER"
+	// ResultGateStarted: a plataforma não iniciou o gate depois da troca de destino, e o bot iniciou.
+	ResultGateStarted Result = "GATE_STARTED"
 )
+
+// promotesStack diz se o resultado fala da subida do PR na pilha, e não das regras de merge.
+func (r Result) promotesStack() bool {
+	return r == ResultRetargeted || r == ResultAwaitingRunner
+}
 
 type Attempt struct {
 	Decision domain.Decision
 	Result   Result
 	Detail   string
+	// Base é o novo destino de um PR da pilha (ResultRetargeted e ResultAwaitingRunner).
+	Base string
 }
 
 type DecisionRecord struct {
@@ -53,5 +64,6 @@ type DecisionRecord struct {
 	Decision   domain.Decision `json:"decision"`
 	Result     Result          `json:"result"`
 	Detail     string          `json:"detail,omitempty"`
+	Base       string          `json:"base,omitempty"`
 	RecordedAt time.Time       `json:"recordedAt"`
 }

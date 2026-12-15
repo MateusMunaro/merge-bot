@@ -54,7 +54,15 @@ func rejection(err error) app.MergeResult {
 	return app.MergeResult{Outcome: app.MergeRejected, Detail: status.Body}
 }
 
+// Retarget não pede pipeline para o gate normal de PR: o Bitbucket inicia um sozinho na troca de
+// destino (BCLOUD-17949), e um pedido a mais dobraria a carga. O gate custom ele não inicia. Esse
+// começa antes da troca, para que nunca exista um instante em que o gate antigo libere o merge.
 func (c *Client) Retarget(ctx context.Context, pr domain.PullRequest) error {
+	if c.config.GateSelector != "" {
+		if err := c.TriggerGate(ctx, pr); err != nil {
+			return fmt.Errorf("iniciar o gate %q: %w", c.config.GateSelector, err)
+		}
+	}
 	body := map[string]any{
 		"title":       pr.Title,
 		"destination": map[string]any{"branch": map[string]string{"name": pr.DestinationBranch}},

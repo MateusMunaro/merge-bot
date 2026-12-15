@@ -22,7 +22,7 @@ func (m MarkdownRenderer) Render(record DecisionRecord) string {
 		record.Mode, record.Decision.PolicyVersion, record.Decision.PullRequest.HeadSHA.Short())
 	fmt.Fprintf(&b, "**%s**\n", m.headline(record))
 	for _, v := range record.Decision.Blocking() {
-		if record.Result == ResultRetargeted {
+		if record.Result.promotesStack() {
 			break
 		}
 		fmt.Fprintf(&b, "\n- `%s` %s", v.Rule, v.Reason)
@@ -55,10 +55,18 @@ func (m MarkdownRenderer) resultHeadline(record DecisionRecord) (string, bool) {
 	case ResultQueued:
 		return fmt.Sprintf("Pronto. Aguardando a vez na fila da `%s`.", m.TargetBranch), true
 	case ResultRetargeted:
-		if simulated {
-			return fmt.Sprintf("O PR pai (`%s`) já entrou. Eu trocaria o destino para `%s` e aguardaria um novo gate.", record.Detail, m.TargetBranch), true
+		base := record.Base
+		if base == "" {
+			base = m.TargetBranch
 		}
-		return fmt.Sprintf("O PR pai (`%s`) já entrou. Destino trocado para `%s`. Aguardando um novo gate.", record.Detail, m.TargetBranch), true
+		if simulated {
+			return fmt.Sprintf("O PR pai (`%s`) já entrou. Eu trocaria o destino para `%s` e aguardaria um novo gate.", record.Detail, base), true
+		}
+		return fmt.Sprintf("O PR pai (`%s`) já entrou. Destino trocado para `%s`. Aguardando um novo gate.", record.Detail, base), true
+	case ResultAwaitingRunner:
+		return fmt.Sprintf("O PR pai (`%s`) já entrou. Este PR passa a apontar para `%s` assim que houver vaga nas máquinas de teste.", record.Detail, record.Base), true
+	case ResultGateStarted:
+		return fmt.Sprintf("A plataforma não iniciou o gate contra `%s` depois da troca de destino. Iniciei um.", record.Decision.PullRequest.DestinationBranch), true
 	default:
 		return "", false
 	}

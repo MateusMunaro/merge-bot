@@ -60,6 +60,17 @@ internal/workqueue    fila com deduplicação por chave e backoff
 
 O webhook é só um aviso. A cada aviso, e a cada varredura, o reconciliador relê o PR e recalcula tudo, então aviso perdido, repetido ou fora de ordem não muda o resultado. Só o executor escreve, segurando a trava da branch de destino e relendo o PR antes do merge.
 
+## Como um PR entra na dev
+
+1. O PR fica pronto: gate verde no topo contra a `dev`, aprovações dadas depois do último push, sem task aberta nem mudança pedida.
+2. O bot pega a trava da `dev`, confere se o PR não carrega commits de outro PR aberto, relê o PR e faz o merge. Um por vez.
+3. Os filhos diretos dele sobem um de cada vez, em qualquer ordem entre irmãos, e só quando há vaga: com `MAX_ACTIVE_PIPELINES` ou mais pipelines ativos no repositório, o filho espera e o comentário diz isso. Entre dois filhos há um respiro de 30 segundos.
+4. A troca de destino inicia um pipeline contra a `dev`. O gate antigo, contra a branch do pai, não vale mais. Quando o novo fica verde, o filho volta ao passo 1.
+
+Se um PR do meio falha, os de cima esperam. Os de outras pilhas seguem.
+
+O limite só vale para os pipelines que o bot causa. Os de push continuam por conta de quem faz o push.
+
 ## Configuração
 
 | Variável | Padrão | |
@@ -72,6 +83,8 @@ O webhook é só um aviso. A cada aviso, e a cada varredura, o reconciliador rel
 | `BITBUCKET_WORKSPACE`, `BITBUCKET_REPOSITORY`, `BITBUCKET_TOKEN` | obrigatórias | |
 | `BITBUCKET_GATE_SELECTOR` | vazio | seletor custom para disparar o gate |
 | `SENSITIVE_PATHS` | ver catálogo | lista separada por vírgula |
+| `MIN_APPROVALS` | `0` | `0` exige a aprovação de todo revisor; `N` exige N aprovações de quem não é o autor. Nos dois casos só vale aprovação dada depois do último push |
+| `MAX_ACTIVE_PIPELINES` | `0` | a partir de quantos pipelines ativos no repositório o bot para de iniciar gates. `0` não limita. Só no Bitbucket |
 | `WORKERS` | `4` | |
 | `SWEEP_INTERVAL` | `5m` | |
 | `LEASE_TTL` | `10m` | |

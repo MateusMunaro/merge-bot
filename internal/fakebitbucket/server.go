@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -47,9 +48,42 @@ func New(emitter Emitter, logger *slog.Logger, options ...Option) *Server {
 func (s *Server) Load(scenario Scenario) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.state = State{Scenario: scenario}
+	s.state = State{Scenario: withDestinations(scenario)}
 	s.nextComment = 0
 	s.nextPipeline = len(scenario.Pipelines)
+}
+
+// withDestinations preenche o destino de pipelines e avisos que o cenário deixou em branco.
+func withDestinations(scenario Scenario) Scenario {
+	destinations := make(map[int64]string, len(scenario.PullRequests))
+	prs := append([]PR(nil), scenario.PullRequests...)
+	for i, pr := range prs {
+		destinations[pr.ID] = pr.Destination
+		prs[i].Activity = append([]Activity(nil), pr.Activity...)
+		for j := range prs[i].Activity {
+			if a := &prs[i].Activity[j]; a.Destination == "" {
+				a.Destination = pr.Destination
+			}
+		}
+	}
+	pipelines := append([]Pipeline(nil), scenario.Pipelines...)
+	for i := range pipelines {
+		if p := &pipelines[i]; p.PRID != 0 && p.Destination == "" {
+			p.Destination = destinations[p.PRID]
+		}
+	}
+	scenario.PullRequests, scenario.Pipelines = prs, pipelines
+	return scenario
+}
+
+// Push troca o topo de um PR, como um push do autor.
+func (s *Server) Push(id int64, head string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if pr := s.find(id); pr != nil {
+		pr.Head = head
+		pr.Activity = append(pr.Activity, Activity{Kind: "update", Date: s.now(), Commit: head, Destination: pr.Destination})
+	}
 }
 
 func (s *Server) State() State {
@@ -69,12 +103,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET "+api+"pullrequests/{id}/activity", s.withPR(s.getActivity))
 	mux.HandleFunc("GET "+api+"pullrequests/{id}/tasks", s.withPR(s.getTasks))
 	mux.HandleFunc("GET "+api+"pullrequests/{id}/diffstat", s.withPR(s.getDiffstat))
+	mux.HandleFunc("GET "+api+"pullrequests/{id}/commits", s.withPR(s.getCommits))
 	mux.HandleFunc("POST "+api+"pullrequests/{id}/merge", s.withPR(s.merge))
 	mux.HandleFunc("POST "+api+"pullrequests/{id}/comments", s.withPR(s.createComment))
 	mux.HandleFunc("PUT "+api+"pullrequests/{id}/comments/{cid}", s.withPR(s.editComment))
 	mux.HandleFunc("GET "+api+"pipelines/{$}", s.listPipelines)
 	mux.HandleFunc("POST "+api+"pipelines/{$}", s.triggerPipeline)
 	mux.HandleFunc("GET "+api+"pipelines/{uuid}/steps/{$}", s.listSteps)
+	mux.HandleFunc("GET "+api+"commit/{rev}", s.getCommit)
 	mux.HandleFunc("DELETE "+api+"refs/branches/{name...}", s.deleteBranch)
 	mux.HandleFunc("PUT /_admin/scenario", s.loadScenario)
 	mux.HandleFunc("GET /_admin/state", s.dumpState)
@@ -113,22 +149,35 @@ func (s *Server) find(id int64) *PR {
 	return nil
 }
 
-var sourceBranchQuery = regexp.MustCompile(`source\.branch\.name="([^"]+)"`)
+var (
+	sourceBranchQuery = regexp.MustCompile(`source\.branch\.name="([^"]+)"`)
+	stateQuery        = regexp.MustCompile(`state="([A-Z]+)"`)
+)
 
+// listPullRequests segue o Bitbucket real: sem q, filtra pelo parâmetro state (OPEN por
+// padrão); com q, o parâmetro state é ignorado e só valem as condições de state dentro do q.
 func (s *Server) listPullRequests(w http.ResponseWriter, r *http.Request) {
-	state := r.URL.Query().Get("state")
-	if state == "" {
-		state = "OPEN"
+	q := r.URL.Query().Get("q")
+	states := map[string]bool{}
+	if q == "" {
+		state := r.URL.Query().Get("state")
+		if state == "" {
+			state = "OPEN"
+		}
+		states[state] = true
+	}
+	for _, m := range stateQuery.FindAllStringSubmatch(q, -1) {
+		states[m[1]] = true
 	}
 	var source string
-	if m := sourceBranchQuery.FindStringSubmatch(r.URL.Query().Get("q")); m != nil {
+	if m := sourceBranchQuery.FindStringSubmatch(q); m != nil {
 		source = m[1]
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	values := make([]any, 0)
 	for _, pr := range s.state.Scenario.PullRequests {
-		if pr.State == state && (source == "" || pr.Source == source) {
+		if (len(states) == 0 || states[pr.State]) && (source == "" || pr.Source == source) {
 			values = append(values, pullRequestJSON(pr))
 		}
 	}
@@ -153,9 +202,13 @@ func (s *Server) updatePullRequest(w http.ResponseWriter, r *http.Request, pr *P
 	}
 	if body.Destination != nil && body.Destination.Branch.Name != pr.Destination {
 		pr.Destination = body.Destination.Branch.Name
-		pr.Activity = append(pr.Activity, Activity{Kind: "update", Date: s.now(), Commit: pr.Head})
+		pr.Activity = append(pr.Activity, Activity{Kind: "update", Date: s.now(), Commit: pr.Head, Destination: pr.Destination})
 		s.record(Write{Kind: "retarget", PR: pr.ID, Branch: pr.Destination})
 		s.notify(EventPullRequestUpdated, pr.ID)
+		if !s.state.Scenario.NoAutoGate {
+			// O Bitbucket inicia o pipeline do PR sozinho quando o destino muda (BCLOUD-17949).
+			s.startGate(*pr, "auto-gate")
+		}
 	}
 	writeJSON(w, http.StatusOK, pullRequestJSON(*pr))
 }
@@ -182,6 +235,18 @@ func (s *Server) getDiffstat(w http.ResponseWriter, _ *http.Request, pr *PR) {
 	values := make([]any, 0, len(pr.ChangedPaths))
 	for _, p := range pr.ChangedPaths {
 		values = append(values, map[string]any{"new": map[string]string{"path": p}})
+	}
+	writeJSON(w, http.StatusOK, page(values))
+}
+
+func (s *Server) getCommits(w http.ResponseWriter, _ *http.Request, pr *PR) {
+	commits := pr.Commits
+	if len(commits) == 0 {
+		commits = []string{pr.Head}
+	}
+	values := make([]any, 0, len(commits))
+	for _, hash := range commits {
+		values = append(values, map[string]string{"type": "commit", "hash": hash})
 	}
 	writeJSON(w, http.StatusOK, page(values))
 }
@@ -257,16 +322,57 @@ func decodeComment(w http.ResponseWriter, r *http.Request) (string, bool) {
 	return body.Content.Raw, true
 }
 
-func (s *Server) listPipelines(w http.ResponseWriter, _ *http.Request) {
+// listPipelines devolve só a primeira página, como o Bitbucket: os pagelen pipelines mais
+// recentes (10 por padrão, 100 no máximo). O filtro target.commit.hash exige o hash inteiro.
+func (s *Server) listPipelines(w http.ResponseWriter, r *http.Request) {
+	commit := r.URL.Query().Get("target.commit.hash")
+	limit := pageLength(r, 10, 100)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	pipelines := append([]Pipeline(nil), s.state.Scenario.Pipelines...)
 	sort.SliceStable(pipelines, func(i, j int) bool { return pipelines[i].CreatedOn.After(pipelines[j].CreatedOn) })
-	values := make([]any, 0, len(pipelines))
+	values := make([]any, 0, limit)
 	for _, p := range pipelines {
-		values = append(values, pipelineJSON(p))
+		if len(values) == limit {
+			break
+		}
+		if commit == "" || p.Commit == commit {
+			values = append(values, pipelineJSON(p, s.now()))
+		}
 	}
 	writeJSON(w, http.StatusOK, page(values))
+}
+
+func pageLength(r *http.Request, fallback, max int) int {
+	n, err := strconv.Atoi(r.URL.Query().Get("pagelen"))
+	if err != nil || n <= 0 {
+		return fallback
+	}
+	return min(n, max)
+}
+
+// getCommit resolve um hash abreviado para o inteiro, entre os commits que o cenário conhece.
+func (s *Server) getCommit(w http.ResponseWriter, r *http.Request) {
+	rev := r.PathValue("rev")
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	known := make([]string, 0)
+	for _, pr := range s.state.Scenario.PullRequests {
+		known = append(known, pr.Head)
+		for _, a := range pr.Activity {
+			known = append(known, a.Commit)
+		}
+	}
+	for _, p := range s.state.Scenario.Pipelines {
+		known = append(known, p.Commit)
+	}
+	for _, hash := range known {
+		if len(rev) >= 7 && strings.HasPrefix(hash, rev) {
+			writeJSON(w, http.StatusOK, map[string]string{"type": "commit", "hash": hash})
+			return
+		}
+	}
+	writeError(w, http.StatusNotFound, "commit não encontrado")
 }
 
 func (s *Server) triggerPipeline(w http.ResponseWriter, r *http.Request) {
@@ -294,11 +400,15 @@ func (s *Server) triggerPipeline(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "nenhum PR aberto para esse alvo")
 		return
 	}
-	pipeline := s.rerun(*pr)
+	writeJSON(w, http.StatusCreated, pipelineJSON(s.startGate(*pr, "trigger-gate"), s.now()))
+}
+
+func (s *Server) startGate(pr PR, kind string) Pipeline {
+	pipeline := s.rerun(pr)
 	s.state.Scenario.Pipelines = append(s.state.Scenario.Pipelines, pipeline)
-	s.record(Write{Kind: "trigger-gate", PR: pr.ID, Branch: pr.Source, Detail: pipeline.Result})
+	s.record(Write{Kind: kind, PR: pr.ID, Branch: pr.Source, Detail: pipeline.Result})
 	s.notify(EventCommitStatusUpdated, 0)
-	writeJSON(w, http.StatusCreated, pipelineJSON(pipeline))
+	return pipeline
 }
 
 func (s *Server) pullRequestForTrigger(branch string, ref *struct {
@@ -328,13 +438,15 @@ func (s *Server) rerun(pr PR) Pipeline {
 		failedStep = "testes"
 	}
 	return Pipeline{
-		UUID:       fmt.Sprintf("rerun-%d", s.nextPipeline),
-		PRID:       pr.ID,
-		Commit:     pr.Head,
-		State:      "COMPLETED",
-		Result:     result,
-		FailedStep: failedStep,
-		CreatedOn:  s.now(),
+		UUID:        fmt.Sprintf("rerun-%d", s.nextPipeline),
+		PRID:        pr.ID,
+		Destination: pr.Destination,
+		Commit:      pr.Head,
+		State:       "COMPLETED",
+		Result:      result,
+		FailedStep:  failedStep,
+		CreatedOn:   s.now(),
+		FinishesOn:  s.now().Add(time.Duration(s.state.Scenario.GateSeconds) * time.Second),
 	}
 }
 

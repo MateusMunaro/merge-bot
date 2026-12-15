@@ -12,6 +12,8 @@ type PullRequestReader interface {
 	Snapshot(ctx context.Context, id domain.PRID) (domain.Snapshot, error)
 	OpenPullRequests(ctx context.Context) ([]domain.PullRequest, error)
 	MergedPullRequestFrom(ctx context.Context, sourceBranch string) (domain.PullRequest, bool, error)
+	// Commits devolve os commits que o PR levaria para o destino.
+	Commits(ctx context.Context, id domain.PRID) ([]domain.SHA, error)
 }
 
 type MergeOutcome string
@@ -31,7 +33,9 @@ type MergeResult struct {
 
 type PullRequestWriter interface {
 	Merge(ctx context.Context, pr domain.PullRequest) (MergeResult, error)
+	// Retarget troca o destino e garante que um gate novo comece, pela plataforma ou pelo adaptador.
 	Retarget(ctx context.Context, pr domain.PullRequest) error
+	// TriggerGate inicia o gate de um PR que ficou sem um depois da troca de destino.
 	TriggerGate(ctx context.Context, pr domain.PullRequest) error
 	DeleteBranch(ctx context.Context, branch string) error
 }

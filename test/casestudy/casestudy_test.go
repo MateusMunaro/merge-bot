@@ -101,7 +101,8 @@ func TestScenariosInLiveMode(t *testing.T) {
 			state := b.state()
 			assertIDs(t, "merges", writesOf(state, "merge"), want.merged)
 			assertIDs(t, "trocas de destino", writesOf(state, "retarget"), want.retargeted)
-			assertIDs(t, "gates disparados", writesOf(state, "trigger-gate"), want.gates)
+			assertIDs(t, "gates iniciados pela plataforma", writesOf(state, "auto-gate"), want.gates)
+			assertIDs(t, "gates iniciados pelo bot", writesOf(state, "trigger-gate"), nil)
 			assertIDs(t, "conflitos", writesOf(state, "merge-conflict"), want.conflicts)
 			assertBranches(t, branchesDeleted(state), want.deleted)
 			for pr, fragment := range want.comments {
@@ -191,8 +192,8 @@ func assertSafetyInvariants(t *testing.T, state fakebitbucket.State) {
 		if w.Branch != targetBranch {
 			t.Errorf("merge do PR #%d em %q, fora da %s", w.PR, w.Branch, targetBranch)
 		}
-		if !greenGateOn(state, w.PR, w.Detail) {
-			t.Errorf("S1 violada: PR #%d mergeado sem gate verde no topo %s", w.PR, w.Detail)
+		if !greenGateFor(state, w) {
+			t.Errorf("S1 violada: PR #%d mergeado sem gate verde no topo %s contra %q", w.PR, w.Detail, w.Branch)
 		}
 		pr := findPR(state, w.PR)
 		snap := domain.Snapshot{ChangedPaths: pr.ChangedPaths}
@@ -202,9 +203,12 @@ func assertSafetyInvariants(t *testing.T, state fakebitbucket.State) {
 	}
 }
 
-func greenGateOn(state fakebitbucket.State, pr int64, head string) bool {
+// greenGateFor procura um gate do PR que, na hora do merge, já tinha terminado verde no topo
+// mergeado e contra a branch que recebeu o merge.
+func greenGateFor(state fakebitbucket.State, merge fakebitbucket.Write) bool {
 	for _, p := range state.Scenario.Pipelines {
-		if p.PRID == pr && p.Commit == head && p.Result == "SUCCESSFUL" {
+		if p.PRID == merge.PR && p.Commit == merge.Detail && p.Destination == merge.Branch &&
+			p.Result == "SUCCESSFUL" && !p.FinishesOn.After(merge.At) {
 			return true
 		}
 	}

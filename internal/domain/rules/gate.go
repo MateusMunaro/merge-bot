@@ -17,6 +17,8 @@ func (r GateGreenOnHead) Evaluate(s domain.Snapshot) domain.Verdict {
 		return domain.Wait(r.ID(), "nenhum gate encontrado para o topo do PR")
 	case !p.CommitSHA.Matches(s.PullRequest.HeadSHA):
 		return domain.Wait(r.ID(), "o gate encontrado é de outro commit")
+	case !p.RanAgainst(s.PullRequest.DestinationBranch):
+		return domain.Wait(r.ID(), fmt.Sprintf("o último gate rodou contra `%s`, falta um contra `%s`", p.DestinationBranch, s.PullRequest.DestinationBranch))
 	case p.Status == domain.PipelineSuccessful:
 		return domain.Pass(r.ID())
 	case p.Status == domain.PipelineFailed, p.Status == domain.PipelineStopped:

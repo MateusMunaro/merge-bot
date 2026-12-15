@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/makershub/mergebot/internal/domain"
@@ -10,51 +11,56 @@ func open(id domain.PRID, source, destination string) domain.PullRequest {
 	return domain.PullRequest{ID: id, State: domain.PRStateOpen, SourceBranch: source, DestinationBranch: destination}
 }
 
-func TestPlanRetargetPromotesOnlyDirectChildren(t *testing.T) {
-	prs := []domain.PullRequest{
-		open(3, "c", "b"),
-		open(2, "b", "a"),
-		open(4, "d", "a"),
-		{ID: 5, State: domain.PRStateDeclined, SourceBranch: "e", DestinationBranch: "a"},
+func withHead(pr domain.PullRequest, head domain.SHA) domain.PullRequest {
+	pr.HeadSHA = head
+	return pr
+}
+
+func ids(prs []domain.PullRequest) []domain.PRID {
+	out := make([]domain.PRID, 0, len(prs))
+	for _, pr := range prs {
+		out = append(out, pr.ID)
 	}
-	steps := domain.PlanRetarget("a", "dev", prs)
-	want := []struct {
-		kind domain.StepKind
-		id   domain.PRID
-	}{
-		{domain.StepRetarget, 2}, {domain.StepTriggerGate, 2},
-		{domain.StepRetarget, 4}, {domain.StepTriggerGate, 4},
-	}
-	if len(steps) != len(want) {
-		t.Fatalf("esperava %d passos, veio %d: %+v", len(want), len(steps), steps)
-	}
-	for i, w := range want {
-		if steps[i].Kind != w.kind || steps[i].PullRequest.ID != w.id || steps[i].PullRequest.DestinationBranch != "dev" {
-			t.Fatalf("passo %d: esperava %s #%d -> dev, veio %+v", i, w.kind, w.id, steps[i])
-		}
+	return out
+}
+
+func assertPRs(t *testing.T, got, want []domain.PRID) {
+	t.Helper()
+	if !slices.Equal(got, want) {
+		t.Fatalf("esperava %v, veio %v", want, got)
 	}
 }
 
-func TestPlanRetargetIgnoresTargetItself(t *testing.T) {
-	if steps := domain.PlanRetarget("dev", "dev", []domain.PullRequest{open(1, "x", "dev")}); len(steps) != 0 {
-		t.Fatalf("não há o que promover quando o pai é a própria dev: %+v", steps)
-	}
+func TestChildrenAreOnlyDirectOpenAndOrdered(t *testing.T) {
+	draft := open(6, "f", "a")
+	draft.Draft = true
+	fork := open(7, "g", "a")
+	fork.StackExcluded = true
+	children := domain.Children("a", []domain.PullRequest{
+		open(4, "d", "a"), open(3, "c", "b"), open(2, "b", "a"),
+		{ID: 5, State: domain.PRStateDeclined, SourceBranch: "e", DestinationBranch: "a"}, draft, fork,
+	})
+	assertPRs(t, ids(children), []domain.PRID{2, 4})
 }
 
-func TestSHAMatchesByPrefixOnly(t *testing.T) {
-	cases := []struct {
-		a, b domain.SHA
-		want bool
-	}{
-		{"abcdef1234567890", "abcdef123456", true},
-		{"abcdef123456", "abcdef1234567890", true},
-		{"abcdef1", "abcdef2", false},
-		{"abc", "abc", false},
-		{"ABCDEF12", "abcdef12", true},
-	}
-	for _, c := range cases {
-		if got := c.a.Matches(c.b); got != c.want {
-			t.Errorf("%s ~ %s: esperava %v, veio %v", c.a, c.b, c.want, got)
-		}
-	}
+func TestActionableSkipsDraftsAndChildrenOfOpenParents(t *testing.T) {
+	draft := open(5, "e", "dev")
+	draft.Draft = true
+	assertPRs(t, ids(domain.Actionable([]domain.PullRequest{
+		open(4, "d", "branch-de-pai-que-entrou"), open(3, "c", "b"), open(2, "b", "a"), open(1, "a", "dev"), draft,
+	}, "dev")), []domain.PRID{1, 4})
+}
+
+func TestCarriedFindsOpenPullRequestsInsideThisOne(t *testing.T) {
+	const parentHead, ownHead, childHead = "aaaaaaaaaaaa", "bbbbbbbbbbbb", "cccccccccccc"
+	pr := withHead(open(2, "b", "dev"), ownHead)
+	commits := []domain.SHA{"bbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaa", "cccccccccccccccccccc"}
+	assertPRs(t, domain.Carried(pr, commits, []domain.PullRequest{
+		pr,
+		withHead(open(1, "a", "dev"), parentHead),
+		withHead(open(3, "c", "b"), childHead),
+		withHead(open(4, "b", "main"), ownHead),
+		withHead(open(5, "x", "dev"), "dddddddddddd"),
+		open(6, "sem-topo", "dev"),
+	}), []domain.PRID{1})
 }

@@ -11,4 +11,5 @@ const (
 	IDNoOpenTasks         domain.RuleID = "R-NO-OPEN-TASKS"
 	IDNoSensitivePaths    domain.RuleID = "R-NO-SENSITIVE-PATHS"
 	IDNoFailedMergeOnHead domain.RuleID = "R-NO-FAILED-MERGE-ON-HEAD"
+	IDNoOpenDependency    domain.RuleID = "R-NO-OPEN-DEPENDENCY"
 )

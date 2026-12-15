@@ -48,7 +48,9 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	policy, err := rules.DefaultPolicy(rules.Config{TargetBranch: cfg.TargetBranch, SensitivePatterns: cfg.SensitivePatterns})
+	policy, err := rules.DefaultPolicy(rules.Config{
+		TargetBranch: cfg.TargetBranch, SensitivePatterns: cfg.SensitivePatterns, MinApprovals: cfg.MinApprovals,
+	})
 	if err != nil {
 		return err
 	}
@@ -87,6 +89,7 @@ type service struct {
 func newService(cfg config.Config, mode app.Mode, policy domain.Policy, pool *pgxpool.Pool, client provider, logger *slog.Logger) *service {
 	queue := workqueue.New[domain.PRID]()
 	pending := postgres.NewPendingMerges(pool)
+	load, _ := client.(app.LoadReader)
 	reconciler := app.Assemble(app.Components{
 		Reader:    client,
 		Writer:    client,
@@ -96,16 +99,18 @@ func newService(cfg config.Config, mode app.Mode, policy domain.Policy, pool *pg
 		Failures:  postgres.NewMergeFailures(pool),
 		Recorder:  postgres.NewDecisions(pool),
 		Comments:  postgres.NewComments(pool),
+		Load:      load,
 		Queue:     queue,
 		Clock:     app.SystemClock{},
 	}, app.Settings{
-		Mode:           mode,
-		Policy:         policy,
-		TargetBranch:   cfg.TargetBranch,
-		LeaseTTL:       cfg.LeaseTTL,
-		PendingTimeout: cfg.PendingTimeout,
+		Mode:               mode,
+		Policy:             policy,
+		TargetBranch:       cfg.TargetBranch,
+		LeaseTTL:           cfg.LeaseTTL,
+		PendingTimeout:     cfg.PendingTimeout,
+		MaxActivePipelines: cfg.MaxActivePipelines,
 	}, logger)
-	sweeper := app.NewSweeper(client, pending, queue, cfg.SweepInterval, logger)
+	sweeper := app.NewSweeper(client, cfg.TargetBranch, pending, queue, cfg.SweepInterval, logger)
 	workers := workqueue.NewPool(queue, reconciler.Reconcile, workqueue.NewBackoff[domain.PRID](time.Second, time.Minute),
 		workqueue.PoolConfig{Workers: cfg.Workers, IsTransient: func(err error) bool { return errors.Is(err, app.ErrRetryLater) }}, logger)
 	relay := app.NewRelay(postgres.NewOutbox(pool), eventlog.NewPublisher(logger), cfg.RelayInterval, logger)

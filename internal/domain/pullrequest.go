@@ -32,6 +32,11 @@ func (p PullRequest) IsOpen() bool {
 	return p.State == PRStateOpen
 }
 
+// Promotable diz se o bot pode trocar o destino do PR quando o pai dele entra.
+func (p PullRequest) Promotable() bool {
+	return p.IsOpen() && !p.Draft && !p.StackExcluded
+}
+
 type ParticipantRole string
 
 const (

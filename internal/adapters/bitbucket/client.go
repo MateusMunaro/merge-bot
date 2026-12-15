@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -24,6 +25,9 @@ type Config struct {
 type Client struct {
 	http   *http.Client
 	config Config
+	// hashes guarda o hash inteiro de cada hash curto já resolvido. Um commit não muda, então a
+	// resolução vale para sempre e poupa uma chamada por retrato.
+	hashes sync.Map
 }
 
 func NewClient(config Config) *Client {

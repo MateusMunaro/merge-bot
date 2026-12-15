@@ -16,8 +16,10 @@ type Components struct {
 	Failures  MergeFailureStore
 	Recorder  DecisionRecorder
 	Comments  CommentStore
-	Queue     Enqueuer
-	Clock     Clock
+	// Load é opcional: sem ele, MaxActivePipelines não tem efeito.
+	Load  LoadReader
+	Queue Enqueuer
+	Clock Clock
 }
 
 type Settings struct {
@@ -26,12 +28,15 @@ type Settings struct {
 	TargetBranch   string
 	LeaseTTL       time.Duration
 	PendingTimeout time.Duration
+	// MaxActivePipelines é o número de pipelines ativos no repositório a partir do qual o bot para
+	// de iniciar gates. Zero não limita.
+	MaxActivePipelines int
 }
 
 func Assemble(c Components, s Settings, logger *slog.Logger) *Reconciler {
 	reader := WithMergeHistory(c.Reader, c.Failures)
 	writer := WriterFor(s.Mode, c.Writer, logger)
-	promoter := NewPromoter(reader, writer, c.Queue, s.TargetBranch)
+	promoter := NewPromoter(reader, writer, NewGateValve(c.Load, c.Leases, s.MaxActivePipelines), c.Queue)
 	executor := NewExecutor(ExecutorDeps{
 		Reader:   reader,
 		Writer:   writer,

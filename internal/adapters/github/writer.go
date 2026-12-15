@@ -49,7 +49,8 @@ func (c *Client) Retarget(ctx context.Context, pr domain.PullRequest) error {
 	return err
 }
 
-// Updating the base generates a pull_request.edited event for the repository's workflow.
+// TriggerGate does nothing: updating the base generates a pull_request.edited event for the
+// repository's workflow.
 func (c *Client) TriggerGate(context.Context, domain.PullRequest) error {
 	return nil
 }

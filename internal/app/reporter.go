@@ -54,7 +54,7 @@ func (r *CommentReporter) publish(ctx context.Context, id domain.PRID, stored St
 }
 
 func worthReporting(record DecisionRecord) bool {
-	if record.Result == ResultRetargeted {
+	if record.Result.promotesStack() {
 		return true
 	}
 	return record.Decision.PullRequest.IsOpen() && record.Decision.State != domain.StateIgnored ||

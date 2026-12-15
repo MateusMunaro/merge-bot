@@ -3,6 +3,7 @@ package fakebitbucket
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 func page(values []any) map[string]any {
@@ -38,12 +39,23 @@ func pullRequestJSON(pr PR) map[string]any {
 		"id":                  pr.ID,
 		"title":               pr.Title,
 		"state":               pr.State,
+		"draft":               pr.Draft,
 		"author":              userJSON(pr.Author),
-		"source":              endpointJSON(pr.Source, pr.Head),
+		"source":              endpointJSON(pr.Source, shortHash(pr.Head)),
 		"destination":         endpointJSON(pr.Destination, ""),
 		"close_source_branch": pr.CloseSourceBranch,
 		"participants":        participants,
 	}
+}
+
+// shortHash imita a API de PRs do Bitbucket, que devolve o commit com 12 caracteres. Os
+// pipelines vêm com o hash inteiro, e o filtro target.commit.hash só aceita o inteiro.
+func shortHash(hash string) string {
+	const short = 12
+	if len(hash) <= short {
+		return hash
+	}
+	return hash[:short]
 }
 
 func activityJSON(a Activity) map[string]any {
@@ -51,22 +63,33 @@ func activityJSON(a Activity) map[string]any {
 	case "approval":
 		return map[string]any{"approval": map[string]any{"date": a.Date, "user": userJSON(a.User)}}
 	default:
-		return map[string]any{"update": map[string]any{"date": a.Date, "source": endpointJSON("", a.Commit)}}
+		return map[string]any{"update": map[string]any{
+			"date": a.Date, "source": endpointJSON("", a.Commit), "destination": endpointJSON(a.Destination, ""),
+		}}
 	}
 }
 
-func pipelineJSON(p Pipeline) map[string]any {
+func pipelineJSON(p Pipeline, now time.Time) map[string]any {
 	target := map[string]any{"commit": map[string]string{"hash": p.Commit}}
 	if p.PRID != 0 {
 		target["type"] = "pipeline_pullrequest_target"
 		target["pullrequest"] = map[string]int64{"id": p.PRID}
+		target["destination"] = p.Destination
+		target["selector"] = map[string]string{"type": "pull-requests", "pattern": "**"}
 	} else {
 		target["type"] = "pipeline_ref_target"
 		target["ref_name"] = p.RefName
+		if p.Selector != "" {
+			target["selector"] = map[string]string{"type": "custom", "pattern": p.Selector}
+		}
+	}
+	state := stateJSON(p.State, p.Result)
+	if p.runningAt(now) {
+		state = stateJSON("IN_PROGRESS", "")
 	}
 	return map[string]any{
 		"uuid":   p.UUID,
-		"state":  stateJSON(p.State, p.Result),
+		"state":  state,
 		"target": target,
 	}
 }
